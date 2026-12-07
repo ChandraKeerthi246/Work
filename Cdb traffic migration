@@ -1,0 +1,42 @@
+data
+  record(lambda="epc40n1-cc1-prd-DC-AcctFundsTransferInstr-TransferFunds in ca-central-1", bau_lambda="eps10n1-cc1-prd-DC-AcctFundsTransferInstr-TransferFunds in ca-central-1", same="no"),
+  record(lambda="epc40n1-cc1-prd-DC-FXRateCanadianRetail-GetFXRateInfo in ca-central-1", bau_lambda="eps10n1-cc1-prd-DC-FXRateCanadianRetail-GetFXRateInfo in ca-central-1", same="no"),
+  record(lambda="DC-AccArrRpt-CDK-cellAcct-getArrRptBIAN-prd-epc40n1-cc1 in ca-central-1", bau_lambda="DC-AccArrRpt-CDK-cellAcct-getArrRptBIAN-prd-epc40n1-cc1 in ca-central-1", same="yes"),
+  record(lambda="DC-CardEvaluation-CDK-cellacct-Lambda-prd-epc40n1-cc1 in ca-central-1", bau_lambda="DC-CardEvaluation-CDK-cellacct-Lambda-prd-epc40n1-cc1 in ca-central-1", same="yes"),
+  record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-ArgmtPtyLambda in ca-central-1", bau_lambda="DC-ChannelsToNeptune-CPS-CDK-prod-ArgmtParty-Lambda in ca-central-1", same="no"),
+  record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-ArgmtRelLambda in ca-central-1", bau_lambda="DC-ChannelsToNeptune-CPS-CDK-prod-ArgmtRel-Lambda in ca-central-1", same="no"),
+  record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-PartiesAgtLmbd in ca-central-1", bau_lambda="DC-ChannelsToNeptune-CPS-CDK-prod-PartiesArgmt-Lambda in ca-central-1", same="no"),
+  record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-PtyArgmtLambda in ca-central-1", bau_lambda="DC-ChannelsToNeptune-CPS-CDK-prod-PartyArgmt-Lambda in ca-central-1", same="no"),
+  record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountriesByGroup in ca-central-1", bau_lambda="SCCG-CountryInquiry-CDK-prod-getCountriesByGroup in ca-central-1", same="no"),
+  record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountries in ca-central-1", bau_lambda="SCCG-CountryInquiry-CDK-prod-getCountries in ca-central-1", same="no"),
+  record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountryByISOCode in ca-central-1", bau_lambda="SCCG-CountryInquiry-CDK-prod-getCountryByISOCode in ca-central-1", same="no"),
+  record(lambda="DC-CrossBorderRemittanceInstruction-Lambda-prd-epc40n1-cc1 in ca-central-1", bau_lambda="SCCG-prod-CrossBorderRemittanceInstruction-CDK in ca-central-1", same="no"),
+  record(lambda="DC-CustProcedure-CDK-cellAcct-CustProcLambda-prd-epc40n1-cc1 in ca-central-1", bau_lambda="DC-CustProcedure-CDK-cellAcct-CustProcLambda-prd-epc40n1-cc1 in ca-central-1", same="yes"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-AddInst in ca-central-1", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-AddInst in ca-central-1", same="no"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-GetInst in ca-central-1", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-GetInst in ca-central-1", same="no"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-GetAllInst in ca-central-1", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-GetAllInst in ca-central-1", same="no"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-UpdateInst in ca-central-1", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-UpdateInst in ca-central-1", same="no"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-DeleteInst in ca-central-1", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-DeleteInst in ca-central-1", same="no"),
+  record(lambda="DC-SI-Reporting-prd-epc40n1-GetTransactions in ca-central-1", bau_lambda="DC-SI-Reporting-prd-eps10n1-GetTransactions in ca-central-1", same="no"),
+  record(lambda="DC-SI-Reporting-prd-epc40n1-GetChangeHistory in ca-central-1", bau_lambda="DC-SI-Reporting-prd-eps10n1-GetChangeHistory in ca-central-1", same="no")
+| lookup [
+    timeseries cnt = sum(service.cdbmod.request_count_v2, scalar:true), by:{dt.service.name, extracted_endpoint}, filter: isNotNull(extracted_endpoint)
+    | fieldsAdd es = contains(extracted_endpoint, "/ent-secure/")
+    | summarize {all_cnt = sum(cnt), es_cnt = sum(if(es, cnt, else:0))}, by:{dt.service.name}
+  ], sourceField: lambda, lookupField: dt.service.name, prefix: "e."
+| lookup [
+    timeseries cnt = sum(dt.service.request.count, scalar:true), by:{dt.service.name}
+  ], sourceField: bau_lambda, lookupField: dt.service.name, prefix: "b."
+| fieldsAdd ent = if(same == "yes", e.es_cnt, else: e.all_cnt)
+| fieldsAdd bau = if(same == "yes", b.cnt - coalesce(ent, 0), else: b.cnt)
+| fieldsAdd bau = if(coalesce(bau, 0) > 0, bau, else: 0)
+| fieldsAdd total = bau + coalesce(ent, 0)
+| fieldsAdd
+    `Lambda` = replaceString(lambda, " in ca-central-1", ""),
+    `Total volume` = if(total > 0, toString(total), else: "N/A"),
+    `Traffic using BAU` = if(bau > 0, toString(bau), else: "N/A"),
+    `Traffic using ent-secure` = if(coalesce(ent, 0) > 0, toString(ent), else: "N/A"),
+    `Migrated %` = if(total > 0, toString(round(100.0 * coalesce(ent, 0) / total, decimals:1)), else: "N/A"),
+    `BAU lambda` = replaceString(bau_lambda, " in ca-central-1", "")
+| fields `Lambda`, `Total volume`, `Traffic using BAU`, `Traffic using ent-secure`, `Migrated %`, `BAU lambda`
+| sort `Lambda` asc
