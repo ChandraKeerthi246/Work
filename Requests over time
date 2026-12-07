@@ -1,0 +1,63 @@
+// Requests over time - Old (BAU) vs New (Ent-Secure), summed across the 20 CDB Mod lambdas
+// Ent-Secure = cdbmod calls whose endpoint contains the lambda's ent-secure path
+// Old (BAU) = generic request count on the BAU lambda (all its callers, not only CDB)
+//   AccArrRpt, CardEvaluation, CustProcedure: same C40 lambda, so their ent-secure series is subtracted
+timeseries cnt = sum(service.cdbmod.request_count_v2, default:0), by:{dt.service.name, extracted_endpoint}, filter: isNotNull(extracted_endpoint), interval: 1h
+| join [
+    data
+      record(lambda="epc40n1-cc1-prd-DC-AcctFundsTransferInstr-TransferFunds in ca-central-1", endpoint="/prd-DC-AccountFundsTransferInstruction/ent-secure/payment-initiation/account-funds-transfer-instruction", same="no"),
+      record(lambda="epc40n1-cc1-prd-DC-FXRateCanadianRetail-GetFXRateInfo in ca-central-1", endpoint="/prd-DC-FXRateCanadianRetail/currency-exchange/foreign-exchange-rate/ca-retail/get", same="no"),
+      record(lambda="DC-AccArrRpt-CDK-cellAcct-getArrRptBIAN-prd-epc40n1-cc1 in ca-central-1", endpoint="/prd-DC-AccArrRpt-CDK-cellAcct/ent-secure/party-data-management/account-arrangement-report/get", same="yes"),
+      record(lambda="DC-CardEvaluation-CDK-cellacct-Lambda-prd-epc40n1-cc1 in ca-central-1", endpoint="/prd-DC-CardEvaluation-CDK-cellacct/ent-secure/guideline-compliance/payment-card/card-evaluation/get", same="yes"),
+      record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-ArgmtPtyLambda in ca-central-1", endpoint="/prd-DC-ChannelsToNeptune-CPS-cellAcct/customer-products-and-services/party/arrangement-relationship-view/get", same="no"),
+      record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-ArgmtRelLambda in ca-central-1", endpoint="/prd-DC-ChannelsToNeptune-CPS-cellAcct/customer-product-and-service-directories/parties/arrangement-relationship-view/get", same="no"),
+      record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-PartiesAgtLmbd in ca-central-1", endpoint="/prd-DC-ChannelsToNeptune-CPS-cellAcct/customer-products-and-services/arrangement/party-relationship-view/get", same="no"),
+      record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-PtyArgmtLambda in ca-central-1", endpoint="/prd-DC-ChannelsToNeptune-CPS-cellAcct/customer-products-and-services/arrangement/arrangement-relationship-view/get", same="no"),
+      record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountriesByGroup in ca-central-1", endpoint="/prd-DC-CountryInquiry-cellAcct/public-reference-data-management/country-groups/", same="no"),
+      record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountries in ca-central-1", endpoint="/prd-DC-CountryInquiry-cellAcct/public-reference-data-management/countries", same="no"),
+      record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountryByISOCode in ca-central-1", endpoint="/prd-DC-CountryInquiry-cellAcct/public-reference-data-management/countries/", same="no"),
+      record(lambda="DC-CrossBorderRemittanceInstruction-Lambda-prd-epc40n1-cc1 in ca-central-1", endpoint="/prd-DC-CrossBorderRemittanceInstruction/payment-initiation/cross-border-account-funds-transfer-instruction", same="no"),
+      record(lambda="DC-CustProcedure-CDK-cellAcct-CustProcLambda-prd-epc40n1-cc1 in ca-central-1", endpoint="/ent-secure/contact-dialogue/interaction-point-procedures/get", same="yes"),
+      record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-AddInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instruction", same="no"),
+      record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-GetInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instructions/", same="no"),
+      record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-GetAllInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instructions/get", same="no"),
+      record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-UpdateInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instructions/", same="no"),
+      record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-DeleteInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instructions/delete", same="no"),
+      record(lambda="DC-SI-Reporting-prd-epc40n1-GetTransactions in ca-central-1", endpoint="/prd-DC-SI-Reporting/standing-order/scheduled-instruction/transactions/get", same="no"),
+      record(lambda="DC-SI-Reporting-prd-epc40n1-GetChangeHistory in ca-central-1", endpoint="/prd-DC-SI-Reporting/standing-order/scheduled-instruction/change-history/get", same="no")
+  ], on:{left[dt.service.name] == right[lambda]}, fields:{endpoint, same}
+| filter contains(extracted_endpoint, right.endpoint, caseSensitive:false)
+// each ent-secure series = New; for the 3 same-lambda rows a negative copy is added to BAU (= generic minus ent-secure)
+| fieldsAdd r = if(right.same == "yes", array("New (Ent-Secure)", "minus"), else: array("New (Ent-Secure)"))
+| expand r
+| fieldsAdd route = if(r == "minus", "Old (BAU)", else: r), cnt = if(r == "minus", cnt[] * -1, else: cnt)
+| fields timeframe, interval, route, cnt
+// generic count on all 20 BAU lambdas (17 separate + the 3 same C40 lambdas)
+| append [
+    timeseries cnt = sum(dt.service.request.count, default:0), by:{dt.service.name}, interval: 1h
+    | filter in(dt.service.name, array(
+        "eps10n1-cc1-prd-DC-AcctFundsTransferInstr-TransferFunds in ca-central-1",
+        "eps10n1-cc1-prd-DC-FXRateCanadianRetail-GetFXRateInfo in ca-central-1",
+        "DC-ChannelsToNeptune-CPS-CDK-prod-ArgmtParty-Lambda in ca-central-1",
+        "DC-ChannelsToNeptune-CPS-CDK-prod-ArgmtRel-Lambda in ca-central-1",
+        "DC-ChannelsToNeptune-CPS-CDK-prod-PartiesArgmt-Lambda in ca-central-1",
+        "DC-ChannelsToNeptune-CPS-CDK-prod-PartyArgmt-Lambda in ca-central-1",
+        "SCCG-CountryInquiry-CDK-prod-getCountriesByGroup in ca-central-1",
+        "SCCG-CountryInquiry-CDK-prod-getCountries in ca-central-1",
+        "SCCG-CountryInquiry-CDK-prod-getCountryByISOCode in ca-central-1",
+        "SCCG-prod-CrossBorderRemittanceInstruction-CDK in ca-central-1",
+        "DC-ScheduledInstruction-MA-prd-eps10n1-AddInst in ca-central-1",
+        "DC-ScheduledInstruction-MA-prd-eps10n1-GetInst in ca-central-1",
+        "DC-ScheduledInstruction-MA-prd-eps10n1-GetAllInst in ca-central-1",
+        "DC-ScheduledInstruction-MA-prd-eps10n1-UpdateInst in ca-central-1",
+        "DC-ScheduledInstruction-MA-prd-eps10n1-DeleteInst in ca-central-1",
+        "DC-SI-Reporting-prd-eps10n1-GetTransactions in ca-central-1",
+        "DC-SI-Reporting-prd-eps10n1-GetChangeHistory in ca-central-1",
+        "DC-AccArrRpt-CDK-cellAcct-getArrRptBIAN-prd-epc40n1-cc1 in ca-central-1",
+        "DC-CardEvaluation-CDK-cellacct-Lambda-prd-epc40n1-cc1 in ca-central-1",
+        "DC-CustProcedure-CDK-cellAcct-CustProcLambda-prd-epc40n1-cc1 in ca-central-1"
+      ))
+    | fieldsAdd route = "Old (BAU)"
+    | fields timeframe, interval, route, cnt
+  ]
+| summarize cnt = sum(cnt[]), by:{timeframe, interval, route}
