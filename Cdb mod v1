@@ -1,0 +1,43 @@
+data
+  record(lambda="epc40n1-cc1-prd-DC-AcctFundsTransferInstr-TransferFunds in ca-central-1", endpoint="/prd-DC-AccountFundsTransferInstruction/ent-secure/payment-initiation/account-funds-transfer-instruction", bau_lambda="eps10n1-cc1-prd-DC-AcctFundsTransferInstr-TransferFunds in ca-central-1", same="no"),
+  record(lambda="epc40n1-cc1-prd-DC-FXRateCanadianRetail-GetFXRateInfo in ca-central-1", endpoint="/prd-DC-FXRateCanadianRetail/currency-exchange/foreign-exchange-rate/ca-retail/get", bau_lambda="eps10n1-cc1-prd-DC-FXRateCanadianRetail-GetFXRateInfo in ca-central-1", same="no"),
+  record(lambda="DC-AccArrRpt-CDK-cellAcct-getArrRptBIAN-prd-epc40n1-cc1 in ca-central-1", endpoint="/prd-DC-AccArrRpt-CDK-cellAcct/ent-secure/party-data-management/account-arrangement-report/get", bau_lambda="DC-AccArrRpt-CDK-cellAcct-getArrRptBIAN-prd-epc40n1-cc1 in ca-central-1", same="yes"),
+  record(lambda="DC-CardEvaluation-CDK-cellacct-Lambda-prd-epc40n1-cc1 in ca-central-1", endpoint="/prd-DC-CardEvaluation-CDK-cellacct/ent-secure/guideline-compliance/payment-card/card-evaluation/get", bau_lambda="DC-CardEvaluation-CDK-cellacct-Lambda-prd-epc40n1-cc1 in ca-central-1", same="yes"),
+  record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-ArgmtPtyLambda in ca-central-1", endpoint="/prd-DC-ChannelsToNeptune-CPS-cellAcct/customer-products-and-services/party/arrangement-relationship-view/get", bau_lambda="DC-ChannelsToNeptune-CPS-CDK-prod-ArgmtParty-Lambda in ca-central-1", same="no"),
+  record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-ArgmtRelLambda in ca-central-1", endpoint="/prd-DC-ChannelsToNeptune-CPS-cellAcct/customer-product-and-service-directories/parties/arrangement-relationship-view/get", bau_lambda="DC-ChannelsToNeptune-CPS-CDK-prod-ArgmtRel-Lambda in ca-central-1", same="no"),
+  record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-PartiesAgtLmbd in ca-central-1", endpoint="/prd-DC-ChannelsToNeptune-CPS-cellAcct/customer-products-and-services/arrangement/party-relationship-view/get", bau_lambda="DC-ChannelsToNeptune-CPS-CDK-prod-PartiesArgmt-Lambda in ca-central-1", same="no"),
+  record(lambda="DC-ChannelsToNeptune-CPS-cellAcct-epc40n1-prd-PtyArgmtLambda in ca-central-1", endpoint="/prd-DC-ChannelsToNeptune-CPS-cellAcct/customer-products-and-services/arrangement/arrangement-relationship-view/get", bau_lambda="DC-ChannelsToNeptune-CPS-CDK-prod-PartyArgmt-Lambda in ca-central-1", same="no"),
+  record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountriesByGroup in ca-central-1", endpoint="/prd-DC-CountryInquiry-cellAcct/public-reference-data-management/country-groups/", bau_lambda="SCCG-CountryInquiry-CDK-prod-getCountriesByGroup in ca-central-1", same="no"),
+  record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountries in ca-central-1", endpoint="/prd-DC-CountryInquiry-cellAcct/public-reference-data-management/countries", bau_lambda="SCCG-CountryInquiry-CDK-prod-getCountries in ca-central-1", same="no"),
+  record(lambda="DC-CountryInquiry-cellAcct-prd-epc40n1-cc1-getCountryByISOCode in ca-central-1", endpoint="/prd-DC-CountryInquiry-cellAcct/public-reference-data-management/countries/", bau_lambda="SCCG-CountryInquiry-CDK-prod-getCountryByISOCode in ca-central-1", same="no"),
+  record(lambda="DC-CrossBorderRemittanceInstruction-Lambda-prd-epc40n1-cc1 in ca-central-1", endpoint="/prd-DC-CrossBorderRemittanceInstruction/payment-initiation/cross-border-account-funds-transfer-instruction", bau_lambda="SCCG-prod-CrossBorderRemittanceInstruction-CDK in ca-central-1", same="no"),
+  record(lambda="DC-CustProcedure-CDK-cellAcct-CustProcLambda-prd-epc40n1-cc1 in ca-central-1", endpoint="/ent-secure/contact-dialogue/interaction-point-procedures/get", bau_lambda="DC-CustProcedure-CDK-cellAcct-CustProcLambda-prd-epc40n1-cc1 in ca-central-1", same="yes"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-AddInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instruction", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-AddInst in ca-central-1", same="no"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-GetInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instructions/", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-GetInst in ca-central-1", same="no"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-GetAllInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instructions/get", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-GetAllInst in ca-central-1", same="no"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-UpdateInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instructions/", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-UpdateInst in ca-central-1", same="no"),
+  record(lambda="DC-ScheduledInstruction-MA-prd-epc40n1-DeleteInst in ca-central-1", endpoint="/prd-DC-ScheduledInstruction-MA/ent-secure/standing-order/scheduled-instructions/delete", bau_lambda="DC-ScheduledInstruction-MA-prd-eps10n1-DeleteInst in ca-central-1", same="no"),
+  record(lambda="DC-SI-Reporting-prd-epc40n1-GetTransactions in ca-central-1", endpoint="/prd-DC-SI-Reporting/standing-order/scheduled-instruction/transactions/get", bau_lambda="DC-SI-Reporting-prd-eps10n1-GetTransactions in ca-central-1", same="no"),
+  record(lambda="DC-SI-Reporting-prd-epc40n1-GetChangeHistory in ca-central-1", endpoint="/prd-DC-SI-Reporting/standing-order/scheduled-instruction/change-history/get", bau_lambda="DC-SI-Reporting-prd-eps10n1-GetChangeHistory in ca-central-1", same="no")
+| join [
+    timeseries cnt = sum(service.cdbmod.request_count_v2, scalar:true), by:{dt.service.name, extracted_endpoint}, filter: isNotNull(extracted_endpoint)
+    | fields lambda = dt.service.name, ep = extracted_endpoint, cnt
+  ], kind:leftOuter, on:{lambda}
+| fieldsAdd m = if(isNotNull(right.ep) and contains(right.ep, endpoint, caseSensitive:false), right.cnt, else: 0)
+| summarize ent = sum(m), by:{lambda, bau_lambda, same}
+| join [
+    timeseries bcnt = sum(dt.service.request.count, scalar:true), by:{dt.service.name}
+    | fields bau_lambda = dt.service.name, bcnt
+  ], kind:leftOuter, on:{bau_lambda}
+| fieldsAdd bau = if(same == "yes", coalesce(right.bcnt, 0) - ent, else: coalesce(right.bcnt, 0))
+| fieldsAdd bau = if(bau > 0, bau, else: 0)
+| fieldsAdd total = bau + ent
+| fieldsAdd
+    `Lambda` = replaceString(lambda, " in ca-central-1", ""),
+    `Total volume` = if(total > 0, toString(total), else: "N/A"),
+    `Traffic using BAU` = if(bau > 0, toString(bau), else: "N/A"),
+    `Traffic using ent-secure` = if(ent > 0, toString(ent), else: "N/A"),
+    `Migrated %` = if(total > 0, toString(round(100.0 * ent / total, decimals:1)), else: "N/A"),
+    `BAU lambda` = replaceString(bau_lambda, " in ca-central-1", "")
+| fields `Lambda`, `Total volume`, `Traffic using BAU`, `Traffic using ent-secure`, `Migrated %`, `BAU lambda`
+| sort `Lambda` asc
