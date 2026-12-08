@@ -1,0 +1,18 @@
+fetch `dt.entity.cloud:aws:api_gateway`
+| filter entity.name == "<API name>"
+| expand tags
+| filter matchesPhrase(tags, "[AWS]GithubRepositoryName") or matchesPhrase(tags, "[AWS]RepositoryName")
+| fields API = entity.name, repo = tags
+| join [
+    fetch dt.entity.aws_lambda_function
+    | expand tags
+    | fields Lambda = entity.name, repo = tags
+    | append [
+        fetch `dt.entity.cloud:aws:lambda`
+        | expand tags
+        | fields Lambda = entity.name, repo = tags
+      ]
+  ], kind:inner, on:{repo}, fields:{Lambda}
+| filter contains(Lambda, "c40", caseSensitive:false)
+| fields API, Lambda
+| dedup Lambda
