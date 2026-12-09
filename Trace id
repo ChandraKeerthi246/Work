@@ -1,0 +1,32 @@
+| join [
+    timeseries cnt = sum(service.cdbmod.request_count_v2, scalar:true), by:{dt.service.name, extracted_endpoint, http.response.status_code}, filter: isNotNull(extracted_endpoint)
+    | fields lambda = dt.service.name, ep = extracted_endpoint, code = toLong(http.response.status_code), cnt
+  ], kind:leftOuter, on:{lambda}
+| fieldsAdd hit = isNotNull(right.ep) and contains(right.ep, endpoint, caseSensitive:false)
+| summarize {
+    `4xx` = sum(if(hit and right.code >= 400 and right.code < 500, right.cnt, else: 0)),
+    `5xx` = sum(if(hit and right.code >= 500, right.cnt, else: 0))
+  }, by:{lambda, endpoint}
+| filter `4xx` > 0 or `5xx` > 0
+| join [
+    fetch spans
+    | filter in(faas.name, array($ErrorLambdas))
+    | filter request.is_root_span == "true"
+    | filter toLong(http.response.status_code) >= 400
+    | fields lambda = concat(faas.name, " in ca-central-1"),
+        ep = coalesce(request_attribute.ReqAttr.Lambda_URI, url.path, url.full),
+        code = toLong(http.response.status_code),
+        tid = toString(trace.id)
+  ], kind:leftOuter, on:{lambda}, prefix:"t."
+| fieldsAdd thit = isNotNull(t.ep) and contains(t.ep, endpoint, caseSensitive:false)
+| summarize {
+    `4xx` = max(`4xx`), `5xx` = max(`5xx`),
+    t4 = collectDistinct(if(thit and t.code < 500, t.tid)),
+    t5 = collectDistinct(if(thit and t.code >= 500, t.tid))
+  }, by:{lambda}
+| fieldsAdd t4 = arrayRemoveNulls(t4), t5 = arrayRemoveNulls(t5)
+| fields `Lambda` = replaceString(lambda, " in ca-central-1", ""), `Route` = "New (Ent-Secure)",
+    `4xx`, `5xx`,
+    `4xx trace IDs` = if(arraySize(t4) > 0, t4, else: "N/A"),
+    `5xx trace IDs` = if(arraySize(t5) > 0, t5, else: "N/A")
+| sort `5xx` desc, `4xx` desc
