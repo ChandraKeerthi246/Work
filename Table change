@@ -1,0 +1,51 @@
+|join[
+  timeseries{ cnt = sum(service.cdbmod.request_count_v2, scalar:true),
+              rt = avg(service.cdbmod.response_time, scalar:true),
+              p90 = percentile(service.cdbmod.response_time, 90, scalar:true)}, by:{dt.service.name, extracted_endpoint},
+  filter: isNotNull(extracted_endpoint)
+  // NEW: 5xx count per lambda + endpoint
+  |join[
+    timeseries e = sum(service.cdbmod.request_count_v2, scalar:true), by:{dt.service.name, extracted_endpoint},
+    filter: isNotNull(extracted_endpoint) and toLong(http.response.status_code) >= 500
+  ], kind:leftOuter, on:{dt.service.name, extracted_endpoint}
+  |fieldsAdd err = coalesce(right.e, 0)                                   // NEW
+  |fields lambda = dt.service.name, cnt, rt, p90, err, ep = extracted_endpoint   // NEW: err added
+], kind:leftOuter, on:{lambda}
+|fieldsAdd hit_ent = isNotNull(right.ep) and contains(right.ep, endpoint, caseSensitive:false)
+|summarize {
+    ent     = sum(if(hit_ent, right.cnt, else:0)),
+    ent_rt  = sum(if(hit_ent, right.rt*right.cnt, else:0)),
+    ent_p90 = max(if(hit_ent, right.p90, else:0)),
+    ent_err = sum(if(hit_ent, right.err, else:0))                         // NEW
+}, by:{lambda, bau_lambda, same}
+|join[
+  timeseries {
+    bcnt = sum(dt.service.request.count, scalar:true),
+    brt  = avg(dt.service.request.response_time, scalar:true),
+    bp90 = percentile(dt.service.request.response_time, 90, scalar:true),
+    bf   = sum(dt.service.request.failure_count, scalar:true)             // NEW
+  }, by:{dt.service.name}
+  |fields bau_lambda = dt.service.name, bcnt, brt, bp90, bf               // NEW: bf added
+], kind:leftOuter, on:{bau_lambda}
+|fieldsAdd
+    bau     = if(same=="yes", coalesce(right.bcnt,0)-ent, else:(coalesce(right.bcnt,0))),
+    bau_rt  = if(same=="yes", coalesce(right.brt*right.bcnt,0)-ent_rt, else:coalesce(right.brt*right.bcnt,0)),
+    bau_p90 = if(same=="yes", toDouble(null), else:right.bp90),
+    bau_err = coalesce(right.bf,0) - if(same=="yes", ent_err, else:0)     // NEW
+|fieldsAdd bau = if(bau>0, bau, else:0)
+|fieldsAdd bau_err = if(bau_err>0, bau_err, else:0)                       // NEW
+|fieldsAdd total = bau+ent
+|fieldsAdd
+    Lambda = lambda,
+    `Total Volume` = total,
+    `Traffic using BAU` = bau,
+    `Traffic using Oauth` = ent,
+    `Failed BAU` = bau_err,                                               // NEW
+    `Failed Ent-Secure` = ent_err,                                        // NEW
+    `Migrated %` = if(total>0, round(100.0*ent/total, decimals:4), else:0),
+    `BAU Response Time` = if(bau>0, toString(round(bau_rt/bau/1000000, decimals:3)), else:"N/A"),
+    `BAU P90 Response Time` = if(bau>0 and isNotNull(bau_p90), toString(round(bau_p90/1000000, decimals:3)), else:"N/A"),
+    `Ent-Secure Response Time` = if(ent>0, toString(round(ent_rt/ent/1000000, decimals:3)), else:"N/A"),
+    `Ent-Secure P90 Response Time` = if(ent>0 and isNotNull(ent_p90), toString(round(ent_p90/1000000, decimals:3)), else:"N/A")
+|sort `Migrated %` desc
+|fields Lambda, `Total Volume`, `Traffic using BAU`, `Traffic using Oauth`, `Failed BAU`, `Failed Ent-Secure`, `Migrated %`
