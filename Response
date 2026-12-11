@@ -1,0 +1,52 @@
+| join [
+    timeseries {cnt = sum(service.cdbmod.request_count_v2, scalar:true),
+                rt  = avg(service.cdbmod.response_time, scalar:true),
+                p90 = percentile(service.cdbmod.response_time, 90, scalar:true),
+                p95 = percentile(service.cdbmod.response_time, 95, scalar:true)},
+      by:{dt.service.name, extracted_endpoint}, filter: isNotNull(extracted_endpoint)
+    | fields lambda = dt.service.name, cnt, rt, p90, p95, ep = extracted_endpoint
+  ], kind:leftOuter, on:{lambda}
+| fieldsAdd hit_ent = isNotNull(right.ep) and contains(right.ep, endpoint, caseSensitive:false)
+| summarize {
+    ent     = sum(if(hit_ent, right.cnt, else: 0)),
+    ent_rt  = sum(if(hit_ent, right.rt * right.cnt, else: 0)),
+    ent_p90 = max(if(hit_ent, right.p90, else: 0)),
+    ent_p95 = max(if(hit_ent, right.p95, else: 0))
+  }, by:{lambda, bau_lambda, same}
+| join [
+    timeseries {bcnt = sum(dt.service.request.count, scalar:true),
+                brt  = avg(dt.service.request.response_time, scalar:true),
+                bp90 = percentile(dt.service.request.response_time, 90, scalar:true),
+                bp95 = percentile(dt.service.request.response_time, 95, scalar:true)}, by:{dt.service.name}
+    | fields bau_lambda = dt.service.name, bcnt, brt, bp90, bp95
+  ], kind:leftOuter, on:{bau_lambda}
+| fieldsAdd
+    bau     = if(same == "yes", coalesce(right.bcnt, 0) - ent, else: coalesce(right.bcnt, 0)),
+    bau_rt  = if(same == "yes", coalesce(right.brt * right.bcnt, 0) - ent_rt, else: coalesce(right.brt * right.bcnt, 0)),
+    bau_p90 = if(same == "yes", toDouble(null), else: right.bp90),
+    bau_p95 = if(same == "yes", toDouble(null), else: right.bp95)
+| fieldsAdd bau = if(bau > 0, bau, else: 0)
+| fieldsAdd total = bau + ent
+| lookup [fetch dt.entity.service | fields id, entity.name], sourceField:lambda, lookupField:entity.name, prefix:"svc."
+| fieldsAdd svcURL = concat("https://tno14693.apps.dynatrace.com/ui/apps/dynatrace.classic.services/ui/entity/", svc.id)
+| fieldsAdd avgold = if(bau > 0, bau_rt / bau / 1000000.0, else: 0.0),
+            avgnew = if(ent > 0, ent_rt / ent / 1000000.0, else: 0.0)
+| fieldsAdd
+    Lambda = if(isNull(svc.id), lambda, else: concat("[", lambda, "](", svcURL, ")")),
+    Traffic = if(ent == 0, "Old path only", else: if(bau == 0, "New path only", else: "Split")),
+    `Traffic using Ent-Secure` = ent,
+    `Total Volume` = total,
+    `Migrated Volume %` = if(total > 0, round(100.0 * ent / total, decimals: 2), else: 0.0),
+    `BAU Avg` = round(avgold, decimals: 2),
+    `BAU P90` = if(bau > 0 and isNotNull(bau_p90), toString(round(bau_p90 / 1000000.0, decimals: 2)), else: "N/A"),
+    `BAU P95` = if(bau > 0 and isNotNull(bau_p95), toString(round(bau_p95 / 1000000.0, decimals: 2)), else: "N/A"),
+    `Ent-secure Avg` = round(avgnew, decimals: 2),
+    `Ent-secure P90` = if(ent > 0, toString(round(ent_p90 / 1000000.0, decimals: 2)), else: "N/A"),
+    `Ent-secure P95` = if(ent > 0, toString(round(ent_p95 / 1000000.0, decimals: 2)), else: "N/A"),
+    `Change %` = if(bau > 0 and ent > 0, round(100.0 * (avgnew - avgold) / avgold, decimals: 1), else: 0.0)
+| fieldsAdd verdict = if(bau == 0 or ent == 0, "N/A",
+                else: if(`Change %` > 10, "Increased",
+                else: if(`Change %` < -10, "Decreased",
+                else: "No change (within 10%)")))
+| fields Lambda, Traffic, `Total Volume`, `Traffic using Ent-Secure`, `Migrated Volume %`, `BAU Avg`, `BAU P90`, `BAU P95`, `Ent-secure Avg`, `Ent-secure P90`, `Ent-secure P95`, `Change %`, verdict
+| sort `Change %` desc
